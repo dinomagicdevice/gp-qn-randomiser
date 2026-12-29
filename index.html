@@ -3,9 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta id="theme-color-meta" name="theme-color" content="#f7f3e1">
   <title>GP Questions Generator</title>
 
-  <!-- Preload custom font for fast first render on Safari & Chrome -->
+  <!-- Runs before CSS paints so returning Night Mode users never see a light flash -->
+  <script>
+    (function () {
+      var theme = 'light';
+      try {
+        var saved = window.localStorage.getItem('gp_theme_v1');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        theme = saved || (prefersDark ? 'dark' : 'light');
+      } catch (e) {}
+      document.documentElement.setAttribute('data-theme', theme);
+      var meta = document.getElementById('theme-color-meta');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#121c3d' : '#f7f3e1');
+    })();
+  </script>
+
+  <!-- Preload custom font & preconnect to Apps Script for fast first load -->
   <link
     rel="preload"
     href="https://dinomagicdevice.github.io/fontforwebsite/FallIsComingRegular-Mx9B.ttf"
@@ -25,15 +41,51 @@
       font-display: swap;
     }
 
-    /* Adjust these colours if your Google Site uses a dark background */
+    /* ============================================================
+       THEME SETTINGS
+       Light mode base: HSB 49, 9, 97  -> #f7f3e1 / rgb(247, 243, 225)
+       Dark mode base:  HSB 227, 70, 24 -> #121c3d / rgb(18, 28, 61)
+       ============================================================ */
     :root {
-      --text-color: #222222;
-      --meta-color: #555555;
-      --btn-bg: rgba(34, 34, 34, 0.9);
-      --btn-bg-hover: rgba(34, 34, 34, 1);
-      --btn-text: #ffffff;
-      --btn-secondary-border: rgba(34, 34, 34, 0.35);
+      /* Replace .jpg with .webp, .png, or .gif if your files differ */
+      --bg-light-image: url('assets/bg-light.jpg');
+      --bg-dark-image: url('assets/bg-dark.jpg');
+
+      /* Light Mode colours */
+      --bg-fallback: #f7f3e1;
+      --overlay-color: rgba(247, 243, 225, 0.3); /* Set last number to 0 for no tint */
+      --text-color: #1f1f1f;
+      --meta-color: #3d3d3d;
+      --text-shadow: 0 1px 10px rgba(247, 243, 225, 0.75);
+
+      --btn-bg: rgba(31, 31, 31, 0.9);
+      --btn-bg-hover: rgba(31, 31, 31, 1);
+      --btn-text: #f7f3e1;
+      --btn-secondary-border: rgba(31, 31, 31, 0.45);
+      --btn-secondary-bg: rgba(247, 243, 225, 0.5);
+
+      --toggle-bg: rgba(247, 243, 225, 0.75);
+      --toggle-border: rgba(31, 31, 31, 0.2);
       --timer-urgent: #b91c1c;
+    }
+
+    html[data-theme="dark"] {
+      /* Dark Mode colours */
+      --bg-fallback: #121c3d;
+      --overlay-color: rgba(18, 28, 61, 0.42); /* Set last number to 0 for no tint */
+      --text-color: #f4f4f6;
+      --meta-color: #d4d9ea;
+      --text-shadow: 0 2px 12px rgba(18, 28, 61, 0.8);
+
+      --btn-bg: rgba(244, 244, 246, 0.92);
+      --btn-bg-hover: rgba(255, 255, 255, 1);
+      --btn-text: #121c3d;
+      --btn-secondary-border: rgba(244, 244, 246, 0.5);
+      --btn-secondary-bg: rgba(18, 28, 61, 0.5);
+
+      --toggle-bg: rgba(18, 28, 61, 0.75);
+      --toggle-border: rgba(244, 244, 246, 0.25);
+      --timer-urgent: #f87171;
     }
 
     *, *::before, *::after {
@@ -44,25 +96,141 @@
 
     html, body {
       width: 100%;
-      min-height: 100%;
-      background: transparent !important;
-      background-color: transparent !important;
+      min-height: 100vh;
+      min-height: 100svh;
       font-family: 'FallIsComing', Georgia, serif;
       color: var(--text-color);
+      background-color: var(--bg-fallback);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
 
     body {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 2rem 1.5rem 2.5rem;
+      padding: 4.75rem 1.5rem 2.5rem;
+      transition: color 0.3s ease, background-color 0.4s ease;
     }
 
+    /* ============================================================
+       FIXED FULL-SCREEN BACKGROUNDS (Safari-safe)
+       ============================================================ */
+    .bg-backdrop {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background-color: var(--bg-fallback);
+      transition: background-color 0.4s ease;
+    }
+
+    .bg-img {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background-size: cover;
+      background-position: center center;
+      background-repeat: no-repeat;
+      transition: opacity 0.4s ease;
+    }
+
+    .bg-light {
+      background-image: var(--bg-light-image);
+      opacity: 1;
+    }
+
+    .bg-dark {
+      background-image: var(--bg-dark-image);
+      opacity: 0;
+    }
+
+    html[data-theme="dark"] .bg-light {
+      opacity: 0;
+    }
+
+    html[data-theme="dark"] .bg-dark {
+      opacity: 1;
+    }
+
+    .bg-overlay {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background-color: var(--overlay-color);
+      transition: background-color 0.4s ease;
+    }
+
+    /* ============================================================
+       FLOATING NIGHT / LIGHT MODE TOGGLE
+       ============================================================ */
+    .theme-toggle {
+      position: fixed;
+      top: max(1rem, env(safe-area-inset-top));
+      right: max(1rem, env(safe-area-inset-right));
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      border: 1px solid var(--toggle-border);
+      background-color: var(--toggle-bg);
+      color: var(--text-color);
+      font-family: 'FallIsComing', Georgia, serif;
+      font-size: 1.1rem;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: background-color 0.25s ease, color 0.25s ease, transform 0.12s ease;
+      -webkit-appearance: none;
+      appearance: none;
+      touch-action: manipulation;
+    }
+
+    .theme-toggle:active {
+      transform: scale(0.96);
+    }
+
+    .theme-toggle svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    .theme-toggle .icon-sun,
+    .theme-toggle .label-light {
+      display: none;
+    }
+
+    html[data-theme="dark"] .theme-toggle .icon-moon,
+    html[data-theme="dark"] .theme-toggle .label-dark {
+      display: none;
+    }
+
+    html[data-theme="dark"] .theme-toggle .icon-sun,
+    html[data-theme="dark"] .theme-toggle .label-light {
+      display: inline;
+    }
+
+    /* ============================================================
+       MAIN CONTENT
+       ============================================================ */
     .app-container {
+      position: relative;
+      z-index: 1;
       width: 100%;
       max-width: 920px;
       display: flex;
@@ -70,7 +238,7 @@
       align-items: center;
     }
 
-    /* Central, largest section: Question */
+    /* Central, largest section: GP Question */
     .question-section {
       width: 100%;
       min-height: 150px;
@@ -86,7 +254,8 @@
       line-height: 1.25;
       letter-spacing: 0.015em;
       word-wrap: break-word;
-      transition: opacity 0.18s ease;
+      text-shadow: var(--text-shadow);
+      transition: opacity 0.18s ease, text-shadow 0.3s ease;
     }
 
     #question-text.fade,
@@ -100,7 +269,8 @@
       font-size: clamp(1rem, 2vw, 1.35rem);
       color: var(--meta-color);
       letter-spacing: 0.03em;
-      transition: opacity 0.18s ease;
+      text-shadow: var(--text-shadow);
+      transition: opacity 0.18s ease, color 0.3s ease;
     }
 
     /* Buttons */
@@ -109,7 +279,7 @@
       cursor: pointer;
       border: none;
       border-radius: 999px;
-      transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+      transition: transform 0.12s ease, background-color 0.2s ease, color 0.2s ease, opacity 0.15s ease;
       -webkit-appearance: none;
       appearance: none;
       touch-action: manipulation;
@@ -137,23 +307,24 @@
     }
 
     .btn-secondary {
-      background: transparent;
+      background-color: var(--btn-secondary-bg);
       color: var(--text-color);
       border: 2px solid var(--btn-secondary-border);
       font-size: clamp(1.05rem, 2vw, 1.3rem);
       padding: 0.5rem 1.5rem;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
     }
 
     .btn-secondary:hover {
       border-color: var(--text-color);
     }
 
-    /* "Another question" button directly below the question */
     .question-actions {
       margin-bottom: 3.2rem;
     }
 
-    /* Large 1h 30m Timer section further down */
+    /* Large 1h 30m Timer section */
     .timer-section {
       display: flex;
       flex-direction: column;
@@ -166,6 +337,7 @@
       line-height: 1;
       letter-spacing: 0.05em;
       font-variant-numeric: tabular-nums;
+      text-shadow: var(--text-shadow);
       user-select: none;
       -webkit-user-select: none;
     }
@@ -178,6 +350,7 @@
       min-height: 1.4rem;
       font-size: 1.15rem;
       color: var(--timer-urgent);
+      text-shadow: var(--text-shadow);
     }
 
     .timer-controls {
@@ -186,9 +359,35 @@
       flex-wrap: wrap;
       justify-content: center;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bg-backdrop, .bg-img, .bg-overlay, body, .btn, #question-text, #question-meta {
+        transition: none;
+      }
+    }
   </style>
 </head>
 <body>
+  <!-- Full-screen fixed background layers (Light & Dark crossfade) -->
+  <div class="bg-backdrop" aria-hidden="true">
+    <div class="bg-img bg-light"></div>
+    <div class="bg-img bg-dark"></div>
+    <div class="bg-overlay"></div>
+  </div>
+
+  <!-- Top-right Night / Light mode toggle -->
+  <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle night mode">
+    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+    </svg>
+    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="5"/>
+      <path d="M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+    <span class="label-dark">Night mode</span>
+    <span class="label-light">Light mode</span>
+  </button>
+
   <main class="app-container">
     <section class="question-section" aria-live="polite">
       <h1 id="question-text">Loading question...</h1>
@@ -222,12 +421,12 @@
       // ============================================================
       // PASTE YOUR DEPLOYED APPS SCRIPT /exec URL BELOW
       // ============================================================
-      const API_URL = 'https://script.google.com/macros/s/AKfycbwLD2URB1Ch_okfUZhhfr3UD0fnfepF7SH2ok1BnHQU6FKD83xrECHC1IlLKUpVn8qI/exec';
+      const API_URL = 'PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE';
 
       const STORAGE_KEY_BANK = 'gp_qn_bank_v2';
       const STORAGE_KEY_DECK = 'gp_qn_deck_v2';
+      const STORAGE_KEY_THEME = 'gp_theme_v1';
 
-      // Safari-safe storage wrapper (never crashes in cross-origin iframes)
       const safeStorage = {
         get(key) {
           try {
@@ -240,11 +439,39 @@
           try {
             window.localStorage.setItem(key, value);
           } catch (err) {
-            // Ignored when Safari blocks iframe storage
+            // Ignored if storage is blocked
           }
         }
       };
 
+      // ============================================================
+      // 1. NIGHT / LIGHT MODE TOGGLE
+      // ============================================================
+      const themeToggleBtn = document.getElementById('theme-toggle');
+      const themeColorMeta = document.getElementById('theme-color-meta');
+
+      function applyTheme(theme) {
+        const isDark = theme === 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+        themeToggleBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to night mode');
+        if (themeColorMeta) {
+          themeColorMeta.setAttribute('content', isDark ? '#121c3d' : '#f7f3e1');
+        }
+      }
+
+      themeToggleBtn.addEventListener('click', function () {
+        const current = document.documentElement.getAttribute('data-theme') || 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        safeStorage.set(STORAGE_KEY_THEME, next);
+      });
+
+      applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+
+      // ============================================================
+      // 2. SHUFFLED NON-REPEATING QUESTION DECK
+      // ============================================================
       let questions = [];
       let deckState = { count: 0, deck: [], pos: 0 };
       let currentQuestionIdx = -1;
@@ -253,9 +480,6 @@
       const metaEl = document.getElementById('question-meta');
       const nextBtn = document.getElementById('next-btn');
 
-      // ============================================================
-      // 1. SHUFFLED NON-REPEATING DECK
-      // ============================================================
       function createShuffledDeck(length, avoidFirstIndex) {
         const deck = [];
         for (let i = 0; i < length; i++) deck.push(i);
@@ -330,7 +554,7 @@
       }
 
       // ============================================================
-      // 2. STALE-WHILE-REVALIDATE FETCH + BROWSER CACHE
+      // 3. STALE-WHILE-REVALIDATE FETCH + BROWSER CACHE
       // ============================================================
       function loadCachedBank() {
         const raw = safeStorage.get(STORAGE_KEY_BANK);
@@ -351,7 +575,6 @@
           return;
         }
 
-        // CORS simple GET request (no custom headers, no cookies) for full Safari compatibility
         fetch(API_URL, {
           method: 'GET',
           redirect: 'follow',
@@ -388,7 +611,7 @@
       }
 
       // ============================================================
-      // 3. DRIFT-PROOF 1 HOUR 30 MINUTE TIMER (SAFARI-SAFE)
+      // 4. DRIFT-PROOF 1 HOUR 30 MINUTE TIMER
       // ============================================================
       const DURATION_MS = 90 * 60 * 1000;
       const timerDisplay = document.getElementById('timer-display');
@@ -501,7 +724,7 @@
       }
 
       // ============================================================
-      // 4. INIT & EVENTS
+      // 5. EVENTS & INIT
       // ============================================================
       nextBtn.addEventListener('click', function () {
         showQuestion(true);
@@ -521,7 +744,6 @@
 
       renderTimer();
 
-      // Show cached bank instantly (0 ms) if available, then refresh in background
       const cached = loadCachedBank();
       if (cached) {
         questions = cached;
