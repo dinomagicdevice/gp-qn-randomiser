@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GP Questions Generator</title>
+
+  <!-- Preload custom font for fast first render on Safari & Chrome -->
+  <link
+    rel="preload"
+    href="https://dinomagicdevice.github.io/fontforwebsite/FallIsComingRegular-Mx9B.ttf"
+    as="font"
+    type="font/ttf"
+    crossorigin="anonymous"
+  >
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+
+  <style>
+    @font-face {
+      font-family: 'FallIsComing';
+      src: url('https://dinomagicdevice.github.io/fontforwebsite/FallIsComingRegular-Mx9B.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* Adjust these colours if your Google Site uses a dark background */
+    :root {
+      --text-color: #222222;
+      --meta-color: #555555;
+      --btn-bg: rgba(34, 34, 34, 0.9);
+      --btn-bg-hover: rgba(34, 34, 34, 1);
+      --btn-text: #ffffff;
+      --btn-secondary-border: rgba(34, 34, 34, 0.35);
+      --timer-urgent: #b91c1c;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: transparent !important;
+      background-color: transparent !important;
+      font-family: 'FallIsComing', Georgia, serif;
+      color: var(--text-color);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem 1.5rem 2.5rem;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Central, largest section: Question */
+    .question-section {
+      width: 100%;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+
+    #question-text {
+      font-size: clamp(2rem, 5.2vw, 3.6rem);
+      line-height: 1.25;
+      letter-spacing: 0.015em;
+      word-wrap: break-word;
+      transition: opacity 0.18s ease;
+    }
+
+    #question-text.fade,
+    #question-meta.fade {
+      opacity: 0;
+    }
+
+    /* Small section right below the question: Year & Source */
+    #question-meta {
+      margin-top: 0.9rem;
+      font-size: clamp(1rem, 2vw, 1.35rem);
+      color: var(--meta-color);
+      letter-spacing: 0.03em;
+      transition: opacity 0.18s ease;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: 'FallIsComing', Georgia, serif;
+      cursor: pointer;
+      border: none;
+      border-radius: 999px;
+      transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+      -webkit-appearance: none;
+      appearance: none;
+      touch-action: manipulation;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+      padding: 0.65rem 2rem;
+      letter-spacing: 0.02em;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--btn-bg-hover);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text-color);
+      border: 2px solid var(--btn-secondary-border);
+      font-size: clamp(1.05rem, 2vw, 1.3rem);
+      padding: 0.5rem 1.5rem;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--text-color);
+    }
+
+    /* "Another question" button directly below the question */
+    .question-actions {
+      margin-bottom: 3.2rem;
+    }
+
+    /* Large 1h 30m Timer section further down */
+    .timer-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    #timer-display {
+      font-size: clamp(3rem, 8vw, 5.4rem);
+      line-height: 1;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #timer-display.finished {
+      color: var(--timer-urgent);
+    }
+
+    #timer-status {
+      min-height: 1.4rem;
+      font-size: 1.15rem;
+      color: var(--timer-urgent);
+    }
+
+    .timer-controls {
+      display: flex;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="app-container">
+    <section class="question-section" aria-live="polite">
+      <h1 id="question-text">Loading question...</h1>
+      <p id="question-meta"></p>
+    </section>
+
+    <div class="question-actions">
+      <button id="next-btn" class="btn btn-primary" type="button" disabled>
+        Another question
+      </button>
+    </div>
+
+    <section class="timer-section" aria-label="Essay Timer">
+      <div id="timer-display" role="timer" aria-live="off">01:30:00</div>
+      <div class="timer-controls">
+        <button id="start-pause-btn" class="btn btn-primary" type="button">
+          Start Timer
+        </button>
+        <button id="reset-timer-btn" class="btn btn-secondary" type="button">
+          Reset
+        </button>
+      </div>
+      <div id="timer-status" aria-live="assertive"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // PASTE YOUR DEPLOYED APPS SCRIPT /exec URL BELOW
+      // ============================================================
+      const API_URL = 'https://script.google.com/macros/s/AKfycbwLD2URB1Ch_okfUZhhfr3UD0fnfepF7SH2ok1BnHQU6FKD83xrECHC1IlLKUpVn8qI/exec';
+
+      const STORAGE_KEY_BANK = 'gp_qn_bank_v2';
+      const STORAGE_KEY_DECK = 'gp_qn_deck_v2';
+
+      // Safari-safe storage wrapper (never crashes in cross-origin iframes)
+      const safeStorage = {
+        get(key) {
+          try {
+            return window.localStorage.getItem(key);
+          } catch (err) {
+            return null;
+          }
+        },
+        set(key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch (err) {
+            // Ignored when Safari blocks iframe storage
+          }
+        }
+      };
+
+      let questions = [];
+      let deckState = { count: 0, deck: [], pos: 0 };
+      let currentQuestionIdx = -1;
+
+      const questionEl = document.getElementById('question-text');
+      const metaEl = document.getElementById('question-meta');
+      const nextBtn = document.getElementById('next-btn');
+
+      // ============================================================
+      // 1. SHUFFLED NON-REPEATING DECK
+      // ============================================================
+      function createShuffledDeck(length, avoidFirstIndex) {
+        const deck = [];
+        for (let i = 0; i < length; i++) deck.push(i);
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = deck[i];
+          deck[i] = deck[j];
+          deck[j] = temp;
+        }
+        if (length > 1 && deck[0] === avoidFirstIndex) {
+          const swapIdx = 1 + Math.floor(Math.random() * (length - 1));
+          const temp = deck[0];
+          deck[0] = deck[swapIdx];
+          deck[swapIdx] = temp;
+        }
+        return deck;
+      }
+
+      function syncDeckToQuestions(list) {
+        const raw = safeStorage.get(STORAGE_KEY_DECK);
+        if (raw) {
+          try {
+            const saved = JSON.parse(raw);
+            if (
+              saved &&
+              saved.count === list.length &&
+              Array.isArray(saved.deck) &&
+              typeof saved.pos === 'number'
+            ) {
+              return saved;
+            }
+          } catch (err) {
+            // Rebuild below
+          }
+        }
+        return {
+          count: list.length,
+          deck: createShuffledDeck(list.length, currentQuestionIdx),
+          pos: 0
+        };
+      }
+
+      function getNextQuestion() {
+        if (!questions.length) return null;
+        if (deckState.pos >= deckState.deck.length) {
+          deckState.deck = createShuffledDeck(questions.length, currentQuestionIdx);
+          deckState.pos = 0;
+        }
+        currentQuestionIdx = deckState.deck[deckState.pos++];
+        safeStorage.set(STORAGE_KEY_DECK, JSON.stringify(deckState));
+        return questions[currentQuestionIdx];
+      }
+
+      function showQuestion(animate) {
+        const item = getNextQuestion();
+        if (!item) return;
+
+        if (!animate) {
+          questionEl.textContent = item.q;
+          metaEl.textContent = item.m;
+          return;
+        }
+
+        questionEl.classList.add('fade');
+        metaEl.classList.add('fade');
+        setTimeout(function () {
+          questionEl.textContent = item.q;
+          metaEl.textContent = item.m;
+          questionEl.classList.remove('fade');
+          metaEl.classList.remove('fade');
+        }, 150);
+      }
+
+      // ============================================================
+      // 2. STALE-WHILE-REVALIDATE FETCH + BROWSER CACHE
+      // ============================================================
+      function loadCachedBank() {
+        const raw = safeStorage.get(STORAGE_KEY_BANK);
+        if (!raw) return null;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch (err) {
+          return null;
+        }
+        return null;
+      }
+
+      function fetchLatestBank(hasRenderedAlready) {
+        if (!API_URL || API_URL.indexOf('PASTE_YOUR_APPS_SCRIPT') !== -1) {
+          questionEl.textContent = 'Setup incomplete: paste your Apps Script /exec URL into index.html.';
+          metaEl.textContent = '';
+          return;
+        }
+
+        // CORS simple GET request (no custom headers, no cookies) for full Safari compatibility
+        fetch(API_URL, {
+          method: 'GET',
+          redirect: 'follow',
+          credentials: 'omit'
+        })
+          .then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (freshData) {
+            if (!Array.isArray(freshData) || freshData.length === 0) {
+              throw new Error('Empty question bank');
+            }
+
+            safeStorage.set(STORAGE_KEY_BANK, JSON.stringify(freshData));
+
+            const lengthChanged = freshData.length !== questions.length;
+            questions = freshData;
+            if (!hasRenderedAlready || lengthChanged) {
+              deckState = syncDeckToQuestions(questions);
+            }
+
+            nextBtn.disabled = false;
+            if (!hasRenderedAlready) {
+              showQuestion(false);
+            }
+          })
+          .catch(function () {
+            if (!hasRenderedAlready) {
+              questionEl.textContent = 'Could not load questions. Please refresh the page.';
+              metaEl.textContent = 'Check that the Apps Script URL ends in /exec and is shared with Anyone.';
+            }
+          });
+      }
+
+      // ============================================================
+      // 3. DRIFT-PROOF 1 HOUR 30 MINUTE TIMER (SAFARI-SAFE)
+      // ============================================================
+      const DURATION_MS = 90 * 60 * 1000;
+      const timerDisplay = document.getElementById('timer-display');
+      const timerStatus = document.getElementById('timer-status');
+      const startPauseBtn = document.getElementById('start-pause-btn');
+      const resetTimerBtn = document.getElementById('reset-timer-btn');
+
+      let remainingMs = DURATION_MS;
+      let endTime = null;
+      let timerInterval = null;
+      let isRunning = false;
+      let audioCtx = null;
+
+      function formatTime(ms) {
+        const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+        const hrs = Math.floor(totalSeconds / 3600);
+        const mins = Math.floor((totalSeconds % 3600) / 60);
+        const secs = totalSeconds % 60;
+        return (
+          String(hrs).padStart(2, '0') + ':' +
+          String(mins).padStart(2, '0') + ':' +
+          String(secs).padStart(2, '0')
+        );
+      }
+
+      function renderTimer() {
+        timerDisplay.textContent = formatTime(remainingMs);
+      }
+
+      function unlockSafariAudio() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          if (!audioCtx) audioCtx = new AudioCtx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (err) {
+          // Ignore audio restrictions
+        }
+      }
+
+      function playGentleChime() {
+        try {
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 1.25);
+        } catch (err) {
+          // Ignore audio errors
+        }
+      }
+
+      function tick() {
+        if (!isRunning) return;
+        remainingMs = Math.max(0, endTime - Date.now());
+        renderTimer();
+
+        if (remainingMs <= 0) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          isRunning = false;
+          timerDisplay.classList.add('finished');
+          timerStatus.textContent = "Time's up!";
+          startPauseBtn.textContent = 'Start Timer';
+          playGentleChime();
+        }
+      }
+
+      function startTimer() {
+        unlockSafariAudio();
+        if (remainingMs <= 0) remainingMs = DURATION_MS;
+        timerDisplay.classList.remove('finished');
+        timerStatus.textContent = '';
+        isRunning = true;
+        endTime = Date.now() + remainingMs;
+        startPauseBtn.textContent = 'Pause Timer';
+        clearInterval(timerInterval);
+        timerInterval = setInterval(tick, 250);
+        tick();
+      }
+
+      function pauseTimer() {
+        if (!isRunning) return;
+        remainingMs = Math.max(0, endTime - Date.now());
+        isRunning = false;
+        clearInterval(timerInterval);
+        timerInterval = null;
+        startPauseBtn.textContent = 'Resume Timer';
+        renderTimer();
+      }
+
+      function resetTimer() {
+        isRunning = false;
+        clearInterval(timerInterval);
+        timerInterval = null;
+        endTime = null;
+        remainingMs = DURATION_MS;
+        timerDisplay.classList.remove('finished');
+        timerStatus.textContent = '';
+        startPauseBtn.textContent = 'Start Timer';
+        renderTimer();
+      }
+
+      // ============================================================
+      // 4. INIT & EVENTS
+      // ============================================================
+      nextBtn.addEventListener('click', function () {
+        showQuestion(true);
+        resetTimer();
+      });
+
+      startPauseBtn.addEventListener('click', function () {
+        if (isRunning) pauseTimer();
+        else startTimer();
+      });
+
+      resetTimerBtn.addEventListener('click', resetTimer);
+
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && isRunning) tick();
+      });
+
+      renderTimer();
+
+      // Show cached bank instantly (0 ms) if available, then refresh in background
+      const cached = loadCachedBank();
+      if (cached) {
+        questions = cached;
+        deckState = syncDeckToQuestions(questions);
+        nextBtn.disabled = false;
+        showQuestion(false);
+        fetchLatestBank(true);
+      } else {
+        fetchLatestBank(false);
+      }
+    })();
+  </script>
+</body>
+</html>
